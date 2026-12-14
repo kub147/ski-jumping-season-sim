@@ -143,3 +143,24 @@ double calculateStyleNoteTotal(const std::array<double, 5>& judgeNotes)
     // The highest and the lowest note are dropped, the middle three count.
     return sortedNotes[1] + sortedNotes[2] + sortedNotes[3];
 }
+
+bool isDisqualifiedForSuit(const SkiJumper& jumper, std::mt19937& randomEngine)
+{
+    constexpr double suitControlStrictness = 0.03;
+
+    const double disqualificationProbability = std::clamp(suitControlStrictness * jumper.suitRiskLevel, 0.0, 1.0);
+    std::bernoulli_distribution disqualificationDistribution(disqualificationProbability);
+    return disqualificationDistribution(randomEngine);
+}
+
+bool isCaughtOnDopingControl(const SkiJumper& jumper, std::mt19937& randomEngine)
+{
+    constexpr double dopingDetectionProbability = 0.05;
+
+    if (!jumper.usesDoping)
+    {
+        return false;
+    }
+    std::bernoulli_distribution detectionDistribution(dopingDetectionProbability);
+    return detectionDistribution(randomEngine);
+}

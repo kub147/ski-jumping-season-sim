@@ -17,3 +17,6 @@ bool didJumperFall(double distanceMeters, const Hill& hill, std::mt19937& random
 
 std::array<double, 5> generateJudgeNotes(const SkiJumper& jumper, bool hasFallen, std::mt19937& randomEngine);
 double calculateStyleNoteTotal(const std::array<double, 5>& judgeNotes);
+
+bool isDisqualifiedForSuit(const SkiJumper& jumper, std::mt19937& randomEngine);
+bool isCaughtOnDopingControl(const SkiJumper& jumper, std::mt19937& randomEngine);
