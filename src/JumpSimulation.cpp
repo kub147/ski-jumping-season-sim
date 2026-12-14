@@ -1,5 +1,7 @@
 #include "JumpSimulation.hpp"
 
+#include <algorithm>
+
 Wind generateRandomWind(std::mt19937& randomEngine)
 {
     constexpr double maxWindSpeedMetersPerSecond = 3.0;
@@ -25,4 +27,21 @@ double calculateWindDistanceEffect(const Wind& wind, const SkiJumper& jumper)
         return wind.speedMetersPerSecond * headwindMetersPerMeterPerSecond * jumper.windSkill;
     }
     return -wind.speedMetersPerSecond * tailwindMetersPerMeterPerSecond;
+}
+
+double calculateBodyMassIndex(const SkiJumper& jumper)
+{
+    const double heightMeters = jumper.heightCm / 100.0;
+    return jumper.weightKg / (heightMeters * heightMeters);
+}
+
+double calculateWeightDistanceBonus(const SkiJumper& jumper)
+{
+    constexpr double referenceBodyMassIndex = 20.0;
+    constexpr double metersPerBodyMassIndexPoint = 1.5;
+    constexpr double maxBonusMeters = 4.0;
+
+    const double bonusMeters =
+        (referenceBodyMassIndex - calculateBodyMassIndex(jumper)) * metersPerBodyMassIndexPoint;
+    return std::clamp(bonusMeters, -maxBonusMeters, maxBonusMeters);
 }
