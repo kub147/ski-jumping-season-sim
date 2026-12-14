@@ -1,0 +1,26 @@
+firstName;lastName;country;strength;styleSkill;windSkill;weightKg;heightCm;suitRiskLevel;usesDoping
+Domen;Prevc;SLO;1.18;0.85;0.80;58;178;0.30;0
+Ryoyu;Kobayashi;JPN;1.14;0.80;0.85;59;173;0.20;0
+Stefan;Kraft;AUT;1.15;0.90;0.75;52;160;0.15;0
+Jan;Hoerl;AUT;1.13;0.80;0.70;63;180;0.25;0
+Daniel;Tschofenig;AUT;1.16;0.85;0.75;60;178;0.20;0
+Andreas;Wellinger;GER;1.10;0.85;0.70;64;181;0.20;0
+Pius;Paschke;GER;1.09;0.80;0.65;65;184;0.15;0
+Johann Andre;Forfang;NOR;1.07;0.80;0.70;66;185;0.20;0
+Marius;Lindvik;NOR;1.08;0.75;0.75;62;180;0.35;0
+Kristoffer;Eriksen Sundal;NOR;1.06;0.75;0.60;65;186;0.20;0
+Anze;Lanisek;SLO;1.11;0.85;0.70;61;180;0.25;0
+Gregor;Deschwanden;SUI;1.04;0.75;0.65;64;182;0.10;0
+Kamil;Stoch;POL;1.03;0.90;0.80;58;173;0.05;0
+Piotr;Zyla;POL;1.00;0.70;0.75;60;172;0.10;0
+Dawid;Kubacki;POL;1.04;0.85;0.65;65;180;0.10;0
+Aleksander;Zniszczol;POL;1.01;0.75;0.60;60;176;0.15;0
+Paul;Selmer;GER;1.02;0.70;0.65;66;184;0.20;0
+Valentin;Foubert;FRA;0.98;0.70;0.55;63;180;0.10;0
+Eetu;Nousiainen;FIN;0.95;0.65;0.55;64;181;0.10;0
+Kevin;Bickner;USA;0.97;0.70;0.60;62;178;0.15;0
+Roman Sergeevich;Testowy;XXX;1.20;0.60;0.50;55;178;0.50;1
+Vladimir;Zografski;BUL;0.94;0.65;0.55;62;176;0.10;0
+Vojtech;Stursa;CZE;0.90;0.60;0.50;63;179;0.10;0
+Ren;Nikaido;JPN;1.05;0.75;0.70;57;172;0.25;0
+Daniel;Huber;AUT;1.02;0.75;0.65;61;178;0.15;0

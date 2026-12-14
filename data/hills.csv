@@ -1,0 +1,16 @@
+city;country;hillSize;constructionPoint;isFourHillsTournament
+Lillehammer;NOR;140;123;0
+Ruka;FIN;142;120;0
+Wisla;POL;134;120;0
+Klingenthal;GER;140;125;0
+Engelberg;SUI;140;125;0
+Oberstdorf;GER;137;120;1
+Garmisch-Partenkirchen;GER;142;125;1
+Innsbruck;AUT;128;120;1
+Bischofshofen;AUT;142;125;1
+Zakopane;POL;140;125;0
+Sapporo;JPN;137;123;0
+Willingen;GER;147;130;0
+Lahti;FIN;130;116;0
+Oslo;NOR;134;120;0
+Planica;SLO;240;200;0
