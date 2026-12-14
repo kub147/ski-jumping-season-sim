@@ -87,3 +87,20 @@ double calculateDistancePoints(double distanceMeters, const Hill& hill)
         pointsForConstructionPoint + (distanceMeters - hill.constructionPoint) * pointsPerMeter;
     return std::max(distancePoints, 0.0);
 }
+
+bool didJumperFall(double distanceMeters, const Hill& hill, std::mt19937& randomEngine)
+{
+    constexpr double baseFallProbability = 0.01;
+    constexpr double extraFallProbabilityPerMeterOverHillSize = 0.005;
+    constexpr double maxFallProbability = 0.5;
+
+    double fallProbability = baseFallProbability;
+    if (distanceMeters > hill.hillSize)
+    {
+        fallProbability += (distanceMeters - hill.hillSize) * extraFallProbabilityPerMeterOverHillSize;
+    }
+    fallProbability = std::min(fallProbability, maxFallProbability);
+
+    std::bernoulli_distribution fallDistribution(fallProbability);
+    return fallDistribution(randomEngine);
+}
