@@ -164,3 +164,25 @@ bool isCaughtOnDopingControl(const SkiJumper& jumper, std::mt19937& randomEngine
     std::bernoulli_distribution detectionDistribution(dopingDetectionProbability);
     return detectionDistribution(randomEngine);
 }
+
+JumpResult simulateSingleJump(const SkiJumper& jumper, const Hill& hill, std::mt19937& randomEngine)
+{
+    JumpResult result;
+    result.wind = generateRandomWind(randomEngine);
+    result.distanceMeters = calculateDistance(jumper, hill, result.wind, randomEngine);
+    result.hasFallen = didJumperFall(result.distanceMeters, hill, randomEngine);
+    result.distancePoints = calculateDistancePoints(result.distanceMeters, hill);
+    result.judgeNotes = generateJudgeNotes(jumper, result.hasFallen, randomEngine);
+    result.styleNoteTotal = calculateStyleNoteTotal(result.judgeNotes);
+    result.isDisqualified = isDisqualifiedForSuit(jumper, randomEngine);
+
+    if (result.isDisqualified)
+    {
+        result.totalPoints = 0.0;
+    }
+    else
+    {
+        result.totalPoints = result.distancePoints + result.styleNoteTotal;
+    }
+    return result;
+}
