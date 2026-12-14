@@ -17,6 +17,7 @@ constexpr int landingSlopeBottomRow = canvasHeight - 2;
 // Hill size is drawn at about 80% of the slope, so long jumps still fit on the screen.
 constexpr double slopeLengthInHillSizes = 1.25;
 constexpr double pi = 3.14159265358979323846;
+constexpr double flightArcHeightRows = 1.5;
 } // namespace
 
 void clearScreen()
@@ -78,4 +79,24 @@ AsciiCanvas drawHillProfile(const Hill& hill)
     canvas[calculateSlopeRow(hillSizeColumn) + 1][hillSizeColumn] = 'H';
 
     return canvas;
+}
+
+std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hill& hill)
+{
+    const int landingColumn = calculateLandingColumn(distanceMeters, hill);
+    const int landingRow = calculateSlopeRow(landingColumn) - 1;
+    const int flightLengthColumns = landingColumn - takeoffColumn;
+
+    std::vector<CanvasPosition> flightPath;
+    for (int column = takeoffColumn + 1; column <= landingColumn; ++column)
+    {
+        const double flightProgress = static_cast<double>(column - takeoffColumn) / flightLengthColumns;
+        const double straightLineRow = takeoffRow - 1 + (landingRow - takeoffRow + 1) * flightProgress;
+        const double arcLift = flightArcHeightRows * std::sin(flightProgress * pi);
+
+        int row = static_cast<int>(std::lround(straightLineRow - arcLift));
+        row = std::clamp(row, 0, calculateSlopeRow(column) - 1);
+        flightPath.push_back({column, row});
+    }
+    return flightPath;
 }
