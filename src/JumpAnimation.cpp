@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iostream>
+#include <string>
 
 namespace
 {
@@ -18,6 +19,12 @@ constexpr int landingSlopeBottomRow = canvasHeight - 2;
 constexpr double slopeLengthInHillSizes = 1.25;
 constexpr double pi = 3.14159265358979323846;
 constexpr double flightArcHeightRows = 1.5;
+
+void appendColorCode(std::string& output, const char* prefix, const Color& color)
+{
+    output += prefix;
+    output += std::to_string(color.red) + ";" + std::to_string(color.green) + ";" + std::to_string(color.blue) + "m";
+}
 } // namespace
 
 void clearScreen()
@@ -34,6 +41,58 @@ void printFrame(const AsciiCanvas& canvas, const std::string& caption)
         std::cout << canvasLine << "\n";
     }
     std::cout << std::flush;
+}
+
+PixelCanvas createCanvas(int width, int height, Color color)
+{
+    return PixelCanvas(height, std::vector<Color>(width, color));
+}
+
+void setPixel(PixelCanvas& canvas, int column, int row, Color color)
+{
+    const bool isInsideCanvas = row >= 0 && row < static_cast<int>(canvas.size()) && column >= 0 &&
+                                column < static_cast<int>(canvas[row].size());
+    if (isInsideCanvas)
+    {
+        canvas[row][column] = color;
+    }
+}
+
+std::string renderCanvas(const PixelCanvas& canvas)
+{
+    const std::string upperHalfBlock = "\xE2\x96\x80"; // U+2580 in UTF-8
+    std::string output;
+
+    for (std::size_t row = 0; row + 1 < canvas.size(); row += 2)
+    {
+        const Color* currentTextColor = nullptr;
+        const Color* currentBackgroundColor = nullptr;
+        for (std::size_t column = 0; column < canvas[row].size(); ++column)
+        {
+            const Color& upperPixel = canvas[row][column];
+            const Color& lowerPixel = canvas[row + 1][column];
+
+            // Only send a color code when the color changes, it keeps every frame small.
+            if (currentBackgroundColor == nullptr || !(*currentBackgroundColor == lowerPixel))
+            {
+                appendColorCode(output, "\033[48;2;", lowerPixel);
+                currentBackgroundColor = &lowerPixel;
+            }
+            if (upperPixel == lowerPixel)
+            {
+                output += ' ';
+                continue;
+            }
+            if (currentTextColor == nullptr || !(*currentTextColor == upperPixel))
+            {
+                appendColorCode(output, "\033[38;2;", upperPixel);
+                currentTextColor = &upperPixel;
+            }
+            output += upperHalfBlock;
+        }
+        output += "\033[0m\n";
+    }
+    return output;
 }
 
 int calculateSlopeRow(int column)
