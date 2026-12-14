@@ -2,6 +2,7 @@
 
 #include "Types.hpp"
 
+#include <array>
 #include <random>
 
 Wind generateRandomWind(std::mt19937& randomEngine);
@@ -13,3 +14,6 @@ double calculateWeightDistanceBonus(const SkiJumper& jumper);
 double calculateDistance(const SkiJumper& jumper, const Hill& hill, const Wind& wind, std::mt19937& randomEngine);
 double calculateDistancePoints(double distanceMeters, const Hill& hill);
 bool didJumperFall(double distanceMeters, const Hill& hill, std::mt19937& randomEngine);
+
+std::array<double, 5> generateJudgeNotes(const SkiJumper& jumper, bool hasFallen, std::mt19937& randomEngine);
+double calculateStyleNoteTotal(const std::array<double, 5>& judgeNotes);

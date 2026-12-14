@@ -104,3 +104,42 @@ bool didJumperFall(double distanceMeters, const Hill& hill, std::mt19937& random
     std::bernoulli_distribution fallDistribution(fallProbability);
     return fallDistribution(randomEngine);
 }
+
+std::array<double, 5> generateJudgeNotes(const SkiJumper& jumper, bool hasFallen, std::mt19937& randomEngine)
+{
+    constexpr double lowestNote = 14.0;
+    constexpr double highestNote = 20.0;
+    constexpr double lowestNoteAfterFall = 8.0;
+    constexpr double highestNoteAfterFall = 11.0;
+    constexpr double noteStandardDeviation = 0.6;
+
+    const double expectedNote = lowestNote + (highestNote - lowestNote) * jumper.styleSkill;
+    std::normal_distribution<double> noteDistribution(expectedNote, noteStandardDeviation);
+    std::uniform_real_distribution<double> noteAfterFallDistribution(lowestNoteAfterFall, highestNoteAfterFall);
+
+    std::array<double, 5> judgeNotes{};
+    for (double& judgeNote : judgeNotes)
+    {
+        double note = 0.0;
+        if (hasFallen)
+        {
+            note = noteAfterFallDistribution(randomEngine);
+        }
+        else
+        {
+            note = std::clamp(noteDistribution(randomEngine), lowestNote, highestNote);
+        }
+        // Judges give notes in half points.
+        judgeNote = std::round(note * 2.0) / 2.0;
+    }
+    return judgeNotes;
+}
+
+double calculateStyleNoteTotal(const std::array<double, 5>& judgeNotes)
+{
+    std::array<double, 5> sortedNotes = judgeNotes;
+    std::sort(sortedNotes.begin(), sortedNotes.end());
+
+    // The highest and the lowest note are dropped, the middle three count.
+    return sortedNotes[1] + sortedNotes[2] + sortedNotes[3];
+}
