@@ -5,8 +5,6 @@
 #include <string>
 #include <vector>
 
-using AsciiCanvas = std::vector<std::string>;
-
 struct Color
 {
     unsigned char red = 0;
@@ -27,14 +25,14 @@ struct CanvasPosition
 };
 
 void clearScreen();
-void printFrame(const AsciiCanvas& canvas, const std::string& caption);
-
 PixelCanvas createCanvas(int width, int height, Color color);
 void setPixel(PixelCanvas& canvas, int column, int row, Color color);
 std::string renderCanvas(const PixelCanvas& canvas);
+void printFrame(const PixelCanvas& canvas, const std::string& caption);
 
-int calculateSlopeRow(int column);
+double calculateSlopeHeight(double column, const Hill& hill);
+int calculateSlopeRow(int column, const Hill& hill);
 int calculateLandingColumn(double distanceMeters, const Hill& hill);
-AsciiCanvas drawHillProfile(const Hill& hill);
+PixelCanvas drawHillProfile(const Hill& hill);
 
 std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hill& hill);

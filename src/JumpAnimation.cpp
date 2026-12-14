@@ -1,46 +1,112 @@
 #include "JumpAnimation.hpp"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cmath>
 #include <iostream>
-#include <string>
-
+#include <sstream>
 namespace
 {
-constexpr int canvasWidth = 78;
-constexpr int canvasHeight = 20;
-constexpr int inrunTopRow = 1;
-constexpr int takeoffColumn = 16;
-constexpr int takeoffRow = 7;
-constexpr int landingSlopeStartColumn = takeoffColumn + 1;
-constexpr int landingSlopeTopRow = takeoffRow + 2;
-constexpr int landingSlopeBottomRow = canvasHeight - 2;
-// Hill size is drawn at about 80% of the slope, so long jumps still fit on the screen.
-constexpr double slopeLengthInHillSizes = 1.25;
+constexpr int canvasWidth = 80;
+constexpr int canvasHeight = 48;
+
+// Hill size is drawn at about 75% of the landing slope, so long jumps still fit on the screen.
+constexpr double slopeLengthInHillSizes = 1.3;
+constexpr double maxFlightHeightPixels = 6.0;
 constexpr double pi = 3.14159265358979323846;
-constexpr double flightArcHeightRows = 1.5;
+
+constexpr Color inrunTrackColor{214, 218, 228};
+constexpr Color inrunRailColor{96, 100, 116};
+constexpr Color takeoffEdgeColor{70, 74, 90};
+constexpr Color constructionPointColor{220, 36, 36};
+constexpr Color hillSizeColor{30, 110, 220};
+Color blendColors(const Color& from, const Color& to, double amount)
+{
+    const double clampedAmount = std::clamp(amount, 0.0, 1.0);
+    auto blendChannel = [clampedAmount](unsigned char fromChannel, unsigned char toChannel)
+    { return static_cast<unsigned char>(std::lround(fromChannel + (toChannel - fromChannel) * clampedAmount)); };
+    return Color{blendChannel(from.red, to.red), blendChannel(from.green, to.green), blendChannel(from.blue, to.blue)};
+}
+
+// Small deterministic hash, so the scenery and the crowd look the same in every frame.
+unsigned pseudoRandom(unsigned value)
+{
+    value ^= value >> 16;
+    value *= 0x7feb352dU;
+    value ^= value >> 15;
+    value *= 0x846ca68bU;
+    value ^= value >> 16;
+    return value;
+}
 
 void appendColorCode(std::string& output, const char* prefix, const Color& color)
 {
     output += prefix;
     output += std::to_string(color.red) + ";" + std::to_string(color.green) + ";" + std::to_string(color.blue) + "m";
 }
+
+struct HillGeometry
+{
+    int inrunTopRow = 5;
+    int takeoffColumn = 22;
+    int takeoffRow = 19;
+    int landingSlopeEndColumn = 66;
+    int landingSlopeBottomRow = 43;
+
+    int landingSlopeStartColumn() const { return takeoffColumn + 1; }
+    int landingSlopeTopRow() const { return takeoffRow + 3; }
+};
+
+HillGeometry calculateHillGeometry(const Hill&)
+{
+    return HillGeometry{};
+}
+
+struct HillTheme
+{
+    Color skyTop{58, 112, 190};
+    Color skyHorizon{178, 212, 240};
+    Color mountain{132, 152, 190};
+    Color mountainSnow{226, 234, 246};
+    Color forest{34, 74, 58};
+    Color snowSurface{252, 252, 255};
+    Color deepSnow{176, 196, 224};
+    // Banners along the outrun in the colors of the host country.
+    std::array<Color, 3> bannerColors{Color{28, 62, 150}, Color{250, 250, 250}, Color{28, 62, 150}};
+    double mountainBaseRow = 24.0; // smaller number means higher mountains
+    double mountainAmplitude = 5.0;
+};
+
+HillTheme selectHillTheme(const Hill&)
+{
+    return HillTheme{};
+}
+void drawSky(PixelCanvas& canvas, const HillTheme& theme)
+{
+    for (int row = 0; row < canvasHeight; ++row)
+    {
+        const Color rowColor = blendColors(theme.skyTop, theme.skyHorizon, static_cast<double>(row) / (canvasHeight * 0.7));
+        for (int column = 0; column < canvasWidth; ++column)
+        {
+            canvas[row][column] = rowColor;
+        }
+    }
+}
+
+void drawDistanceMarker(PixelCanvas& canvas, const Hill& hill, int column, Color markerColor)
+{
+    const int surfaceRow = calculateSlopeRow(column, hill);
+    for (int row = surfaceRow; row <= surfaceRow + 3; ++row)
+    {
+        setPixel(canvas, column, row, markerColor);
+    }
+}
 } // namespace
 
 void clearScreen()
 {
     std::cout << "\033[2J\033[H";
-}
-
-void printFrame(const AsciiCanvas& canvas, const std::string& caption)
-{
-    clearScreen();
-    std::cout << caption << "\n";
-    for (const std::string& canvasLine : canvas)
-    {
-        std::cout << canvasLine << "\n";
-    }
-    std::cout << std::flush;
 }
 
 PixelCanvas createCanvas(int width, int height, Color color)
@@ -95,66 +161,109 @@ std::string renderCanvas(const PixelCanvas& canvas)
     return output;
 }
 
-int calculateSlopeRow(int column)
+void printFrame(const PixelCanvas& canvas, const std::string& caption)
 {
-    if (column <= takeoffColumn)
+    // Drawing over the previous frame instead of clearing the screen avoids flickering.
+    std::string frame = "\033[H";
+    std::istringstream captionLines(caption);
+    std::string captionLine;
+    for (int lineNumber = 0; lineNumber < 2; ++lineNumber)
     {
-        const double inrunProgress = static_cast<double>(column) / takeoffColumn;
-        return inrunTopRow + static_cast<int>(std::lround(inrunProgress * (takeoffRow - inrunTopRow)));
+        if (!std::getline(captionLines, captionLine))
+        {
+            captionLine.clear();
+        }
+        frame += "\033[1m" + captionLine + "\033[0m\033[K\n";
+    }
+    frame += renderCanvas(canvas);
+    std::cout << frame << std::flush;
+}
+
+double calculateSlopeHeight(double column, const Hill& hill)
+{
+    const HillGeometry geometry = calculateHillGeometry(hill);
+    if (column <= geometry.takeoffColumn)
+    {
+        // The inrun is steep at the top and flattens out on the takeoff table.
+        const double inrunProgress = std::max(column, 0.0) / geometry.takeoffColumn;
+        return geometry.inrunTopRow + (geometry.takeoffRow - geometry.inrunTopRow) * std::sin(inrunProgress * pi / 2.0);
     }
 
-    // The landing slope is steep right after the knoll and flattens out towards the outrun.
-    const double slopeProgress =
-        static_cast<double>(column - landingSlopeStartColumn) / (canvasWidth - 1 - landingSlopeStartColumn);
-    const double slopeDrop = std::sin(std::clamp(slopeProgress, 0.0, 1.0) * pi / 2.0);
-    return landingSlopeTopRow + static_cast<int>(std::lround(slopeDrop * (landingSlopeBottomRow - landingSlopeTopRow)));
+    // Gentle knoll after the takeoff, steep landing area in the middle, flat outrun at the end.
+    const double slopeProgress = (column - geometry.landingSlopeStartColumn()) /
+                                 (geometry.landingSlopeEndColumn - geometry.landingSlopeStartColumn());
+    const double slopeDrop = 0.5 - 0.5 * std::cos(std::clamp(slopeProgress, 0.0, 1.0) * pi);
+    return geometry.landingSlopeTopRow() + slopeDrop * (geometry.landingSlopeBottomRow - geometry.landingSlopeTopRow());
+}
+
+int calculateSlopeRow(int column, const Hill& hill)
+{
+    return static_cast<int>(std::lround(calculateSlopeHeight(column, hill)));
 }
 
 int calculateLandingColumn(double distanceMeters, const Hill& hill)
 {
     const double slopeLengthMeters = hill.hillSize * slopeLengthInHillSizes;
     const double landingProgress = slopeLengthMeters > 0.0 ? distanceMeters / slopeLengthMeters : 0.0;
+    const HillGeometry geometry = calculateHillGeometry(hill);
     const int landingColumn =
-        landingSlopeStartColumn +
-        static_cast<int>(std::lround(landingProgress * (canvasWidth - 1 - landingSlopeStartColumn)));
-    return std::clamp(landingColumn, landingSlopeStartColumn, canvasWidth - 1);
+        geometry.landingSlopeStartColumn() +
+        static_cast<int>(std::lround(landingProgress * (geometry.landingSlopeEndColumn - geometry.landingSlopeStartColumn())));
+    return std::clamp(landingColumn, geometry.landingSlopeStartColumn(), canvasWidth - 8);
 }
 
-AsciiCanvas drawHillProfile(const Hill& hill)
+PixelCanvas drawHillProfile(const Hill& hill)
 {
-    AsciiCanvas canvas(canvasHeight, std::string(canvasWidth, ' '));
+    const HillTheme theme = selectHillTheme(hill);
+    const HillGeometry geometry = calculateHillGeometry(hill);
+    PixelCanvas canvas = createCanvas(canvasWidth, canvasHeight, theme.skyTop);
+    drawSky(canvas, theme);
 
     for (int column = 0; column < canvasWidth; ++column)
     {
-        const int slopeRow = calculateSlopeRow(column);
-        const bool isGoingDown = column + 1 < canvasWidth && calculateSlopeRow(column + 1) > slopeRow &&
-                                 column != takeoffColumn;
-        canvas[slopeRow][column] = isGoingDown ? '\\' : '_';
+        const int surfaceRow = calculateSlopeRow(column, hill);
+        for (int row = surfaceRow; row < canvasHeight; ++row)
+        {
+            // Snow gets slightly blue deeper below the surface, which gives the hill some volume.
+            const double depth = static_cast<double>(row - surfaceRow) / 14.0;
+            canvas[row][column] = blendColors(theme.snowSurface, theme.deepSnow, depth);
+        }
+
+        if (column <= geometry.takeoffColumn)
+        {
+            setPixel(canvas, column, surfaceRow, inrunTrackColor);
+            setPixel(canvas, column, surfaceRow + 1, inrunRailColor);
+        }
     }
 
-    const int constructionPointColumn = calculateLandingColumn(hill.constructionPoint, hill);
-    const int hillSizeColumn = calculateLandingColumn(hill.hillSize, hill);
-    canvas[calculateSlopeRow(constructionPointColumn) + 1][constructionPointColumn] = 'K';
-    canvas[calculateSlopeRow(hillSizeColumn) + 1][hillSizeColumn] = 'H';
+    // Edge of the takeoff table.
+    for (int row = geometry.takeoffRow; row < geometry.landingSlopeTopRow(); ++row)
+    {
+        setPixel(canvas, geometry.takeoffColumn, row, takeoffEdgeColor);
+    }
 
+    drawDistanceMarker(canvas, hill, calculateLandingColumn(hill.constructionPoint, hill), constructionPointColor);
+    drawDistanceMarker(canvas, hill, calculateLandingColumn(hill.hillSize, hill), hillSizeColor);
     return canvas;
 }
 
 std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hill& hill)
 {
+    const HillGeometry geometry = calculateHillGeometry(hill);
     const int landingColumn = calculateLandingColumn(distanceMeters, hill);
-    const int landingRow = calculateSlopeRow(landingColumn) - 1;
-    const int flightLengthColumns = landingColumn - takeoffColumn;
+    const int flightLengthColumns = landingColumn - geometry.takeoffColumn;
 
     std::vector<CanvasPosition> flightPath;
-    for (int column = takeoffColumn + 1; column <= landingColumn; ++column)
+    for (int column = geometry.takeoffColumn + 1; column <= landingColumn; ++column)
     {
-        const double flightProgress = static_cast<double>(column - takeoffColumn) / flightLengthColumns;
-        const double straightLineRow = takeoffRow - 1 + (landingRow - takeoffRow + 1) * flightProgress;
-        const double arcLift = flightArcHeightRows * std::sin(flightProgress * pi);
+        // A ski jumper flies just a few meters above the slope: highest in the middle of the jump,
+        // touching the snow again at the landing point. Right after the takeoff he is still at table height.
+        const double flightProgress = static_cast<double>(column - geometry.takeoffColumn) / flightLengthColumns;
+        const double heightAboveSlope = maxFlightHeightPixels * std::sin(flightProgress * pi) +
+                                        (geometry.landingSlopeTopRow() - geometry.takeoffRow) * std::pow(1.0 - flightProgress, 3.0);
 
-        int row = static_cast<int>(std::lround(straightLineRow - arcLift));
-        row = std::clamp(row, 0, calculateSlopeRow(column) - 1);
+        int row = static_cast<int>(std::lround(calculateSlopeHeight(column, hill) - 1.0 - heightAboveSlope));
+        row = std::clamp(row, 0, calculateSlopeRow(column, hill) - 1);
         flightPath.push_back({column, row});
     }
     return flightPath;
