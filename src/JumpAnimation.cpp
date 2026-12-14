@@ -1,11 +1,22 @@
 #include "JumpAnimation.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 
 namespace
 {
 constexpr int canvasWidth = 78;
 constexpr int canvasHeight = 20;
+constexpr int inrunTopRow = 1;
+constexpr int takeoffColumn = 16;
+constexpr int takeoffRow = 7;
+constexpr int landingSlopeStartColumn = takeoffColumn + 1;
+constexpr int landingSlopeTopRow = takeoffRow + 2;
+constexpr int landingSlopeBottomRow = canvasHeight - 2;
+// Hill size is drawn at about 80% of the slope, so long jumps still fit on the screen.
+constexpr double slopeLengthInHillSizes = 1.25;
+constexpr double pi = 3.14159265358979323846;
 } // namespace
 
 void clearScreen()
@@ -22,4 +33,49 @@ void printFrame(const AsciiCanvas& canvas, const std::string& caption)
         std::cout << canvasLine << "\n";
     }
     std::cout << std::flush;
+}
+
+int calculateSlopeRow(int column)
+{
+    if (column <= takeoffColumn)
+    {
+        const double inrunProgress = static_cast<double>(column) / takeoffColumn;
+        return inrunTopRow + static_cast<int>(std::lround(inrunProgress * (takeoffRow - inrunTopRow)));
+    }
+
+    // The landing slope is steep right after the knoll and flattens out towards the outrun.
+    const double slopeProgress =
+        static_cast<double>(column - landingSlopeStartColumn) / (canvasWidth - 1 - landingSlopeStartColumn);
+    const double slopeDrop = std::sin(std::clamp(slopeProgress, 0.0, 1.0) * pi / 2.0);
+    return landingSlopeTopRow + static_cast<int>(std::lround(slopeDrop * (landingSlopeBottomRow - landingSlopeTopRow)));
+}
+
+int calculateLandingColumn(double distanceMeters, const Hill& hill)
+{
+    const double slopeLengthMeters = hill.hillSize * slopeLengthInHillSizes;
+    const double landingProgress = slopeLengthMeters > 0.0 ? distanceMeters / slopeLengthMeters : 0.0;
+    const int landingColumn =
+        landingSlopeStartColumn +
+        static_cast<int>(std::lround(landingProgress * (canvasWidth - 1 - landingSlopeStartColumn)));
+    return std::clamp(landingColumn, landingSlopeStartColumn, canvasWidth - 1);
+}
+
+AsciiCanvas drawHillProfile(const Hill& hill)
+{
+    AsciiCanvas canvas(canvasHeight, std::string(canvasWidth, ' '));
+
+    for (int column = 0; column < canvasWidth; ++column)
+    {
+        const int slopeRow = calculateSlopeRow(column);
+        const bool isGoingDown = column + 1 < canvasWidth && calculateSlopeRow(column + 1) > slopeRow &&
+                                 column != takeoffColumn;
+        canvas[slopeRow][column] = isGoingDown ? '\\' : '_';
+    }
+
+    const int constructionPointColumn = calculateLandingColumn(hill.constructionPoint, hill);
+    const int hillSizeColumn = calculateLandingColumn(hill.hillSize, hill);
+    canvas[calculateSlopeRow(constructionPointColumn) + 1][constructionPointColumn] = 'K';
+    canvas[calculateSlopeRow(hillSizeColumn) + 1][hillSizeColumn] = 'H';
+
+    return canvas;
 }
