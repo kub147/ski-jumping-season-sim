@@ -1,6 +1,7 @@
 #include "JumpSimulation.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 Wind generateRandomWind(std::mt19937& randomEngine)
 {
@@ -44,4 +45,25 @@ double calculateWeightDistanceBonus(const SkiJumper& jumper)
     const double bonusMeters =
         (referenceBodyMassIndex - calculateBodyMassIndex(jumper)) * metersPerBodyMassIndexPoint;
     return std::clamp(bonusMeters, -maxBonusMeters, maxBonusMeters);
+}
+
+double calculateDistance(const SkiJumper& jumper, const Hill& hill, const Wind& wind, std::mt19937& randomEngine)
+{
+    constexpr double distanceNoiseStandardDeviation = 4.0;
+    constexpr double dopingBonusMeters = 3.0;
+
+    std::normal_distribution<double> noiseDistribution(0.0, distanceNoiseStandardDeviation);
+
+    double distanceMeters = hill.constructionPoint * jumper.strength;
+    distanceMeters += noiseDistribution(randomEngine);
+    distanceMeters += calculateWindDistanceEffect(wind, jumper);
+    distanceMeters += calculateWeightDistanceBonus(jumper);
+    if (jumper.usesDoping)
+    {
+        distanceMeters += dopingBonusMeters;
+    }
+
+    // Results are measured in half meters.
+    distanceMeters = std::round(distanceMeters * 2.0) / 2.0;
+    return std::max(distanceMeters, 0.0);
 }

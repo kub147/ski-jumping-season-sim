@@ -9,3 +9,5 @@ double calculateWindDistanceEffect(const Wind& wind, const SkiJumper& jumper);
 
 double calculateBodyMassIndex(const SkiJumper& jumper);
 double calculateWeightDistanceBonus(const SkiJumper& jumper);
+
+double calculateDistance(const SkiJumper& jumper, const Hill& hill, const Wind& wind, std::mt19937& randomEngine);
