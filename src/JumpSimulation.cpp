@@ -67,3 +67,23 @@ double calculateDistance(const SkiJumper& jumper, const Hill& hill, const Wind& 
     distanceMeters = std::round(distanceMeters * 2.0) / 2.0;
     return std::max(distanceMeters, 0.0);
 }
+
+double calculateDistancePoints(double distanceMeters, const Hill& hill)
+{
+    const bool isSkiFlyingHill = hill.constructionPoint >= 170.0;
+    const double pointsForConstructionPoint = isSkiFlyingHill ? 120.0 : 60.0;
+
+    double pointsPerMeter = 1.8;
+    if (hill.constructionPoint < 100.0)
+    {
+        pointsPerMeter = 2.0;
+    }
+    else if (isSkiFlyingHill)
+    {
+        pointsPerMeter = 1.2;
+    }
+
+    const double distancePoints =
+        pointsForConstructionPoint + (distanceMeters - hill.constructionPoint) * pointsPerMeter;
+    return std::max(distancePoints, 0.0);
+}
