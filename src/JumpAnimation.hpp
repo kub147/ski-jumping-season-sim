@@ -24,6 +24,12 @@ struct CanvasPosition
     int row = 0;
 };
 
+enum class JumperPose
+{
+    Inrun,
+    Flight,
+};
+
 void clearScreen();
 PixelCanvas createCanvas(int width, int height, Color color);
 void setPixel(PixelCanvas& canvas, int column, int row, Color color);
@@ -36,3 +42,5 @@ int calculateLandingColumn(double distanceMeters, const Hill& hill);
 PixelCanvas drawHillProfile(const Hill& hill);
 
 std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hill& hill);
+void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose);
+void playJumpAnimation(const JumpResult& result, const Hill& hill);

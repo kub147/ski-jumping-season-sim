@@ -4,8 +4,11 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <thread>
+
 namespace
 {
 constexpr int canvasWidth = 80;
@@ -21,6 +24,44 @@ constexpr Color inrunRailColor{96, 100, 116};
 constexpr Color takeoffEdgeColor{70, 74, 90};
 constexpr Color constructionPointColor{220, 36, 36};
 constexpr Color hillSizeColor{30, 110, 220};
+constexpr Color flightTrailColor{255, 110, 20};
+constexpr auto introFrameDuration = std::chrono::milliseconds(700);
+constexpr auto inrunFrameDuration = std::chrono::milliseconds(45);
+constexpr auto flightFrameDuration = std::chrono::milliseconds(50);
+constexpr auto lastFrameDuration = std::chrono::milliseconds(1500);
+// Sprites are drawn with the skis (last row) standing on the given position.
+// '.' is transparent, the other letters are looked up in colorForSpriteLetter.
+using Sprite = std::vector<std::string>;
+
+const Sprite inrunSprite{
+    "...HH.",
+    "..BBHH",
+    ".BBBB.",
+    ".D..D.",
+    "SSSSSS",
+};
+const Sprite flightSprite{
+    "........HH",
+    "......BBHH",
+    "....BBBB..",
+    "..DDBB....",
+    "SSSSSSSSSS",
+};
+Color colorForSpriteLetter(char letter)
+{
+    switch (letter)
+    {
+    case 'H':
+        return Color{230, 36, 40}; // helmet
+    case 'B':
+        return Color{250, 204, 40}; // suit
+    case 'D':
+        return Color{190, 130, 20}; // legs
+    default:
+        return Color{24, 24, 34}; // skis
+    }
+}
+
 Color blendColors(const Color& from, const Color& to, double amount)
 {
     const double clampedAmount = std::clamp(amount, 0.0, 1.0);
@@ -38,6 +79,23 @@ unsigned pseudoRandom(unsigned value)
     value *= 0x846ca68bU;
     value ^= value >> 16;
     return value;
+}
+
+void drawSprite(PixelCanvas& canvas, const Sprite& sprite, const CanvasPosition& skiPosition, int anchorColumn)
+{
+    const int spriteHeight = static_cast<int>(sprite.size());
+    for (int spriteRow = 0; spriteRow < spriteHeight; ++spriteRow)
+    {
+        for (int spriteColumn = 0; spriteColumn < static_cast<int>(sprite[spriteRow].size()); ++spriteColumn)
+        {
+            const char letter = sprite[spriteRow][spriteColumn];
+            if (letter != '.')
+            {
+                setPixel(canvas, skiPosition.column - anchorColumn + spriteColumn,
+                         skiPosition.row - (spriteHeight - 1) + spriteRow, colorForSpriteLetter(letter));
+            }
+        }
+    }
 }
 
 void appendColorCode(std::string& output, const char* prefix, const Color& color)
@@ -473,4 +531,65 @@ std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hil
         flightPath.push_back({column, row});
     }
     return flightPath;
+}
+
+void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose)
+{
+    switch (pose)
+    {
+    case JumperPose::Inrun:
+        drawSprite(canvas, inrunSprite, skiPosition, 3);
+        break;
+    case JumperPose::Flight:
+        drawSprite(canvas, flightSprite, skiPosition, 6);
+        break;
+    }
+}
+
+void playJumpAnimation(const JumpResult& result, const Hill& hill)
+{
+    clearScreen();
+    std::cout << "\033[?25l"; // hide the cursor while the animation runs
+
+    const PixelCanvas hillCanvas = drawHillProfile(hill);
+    std::ostringstream hillDescription;
+    hillDescription << hill.city << " (" << hill.country << ")  K" << hill.constructionPoint << "  HS"
+                    << hill.hillSize;
+    const std::string hillCaption = hillDescription.str();
+
+    auto showFrame = [&](PixelCanvas frame, const std::string& caption, std::chrono::milliseconds duration)
+    {
+        printFrame(frame, caption);
+        std::this_thread::sleep_for(duration);
+    };
+
+    // Inrun: the jumper starts at the top and speeds up towards the takeoff.
+    const HillGeometry geometry = calculateHillGeometry(hill);
+    for (int column = 3; column <= geometry.takeoffColumn; ++column)
+    {
+        PixelCanvas frame = hillCanvas;
+        drawJumper(frame, {column, calculateSlopeRow(column, hill) - 1}, JumperPose::Inrun);
+        const auto duration = column == 3 ? introFrameDuration : inrunFrameDuration;
+        showFrame(frame, hillCaption + "\n", duration);
+    }
+
+    // Flight with a trail and a live distance counter.
+    const std::vector<CanvasPosition> flightPath = calculateFlightPath(result.distanceMeters, hill);
+    PixelCanvas canvasWithTrail = hillCanvas;
+    for (std::size_t step = 0; step < flightPath.size(); ++step)
+    {
+        const double flownMeters = result.distanceMeters * static_cast<double>(step + 1) / flightPath.size();
+        std::ostringstream distanceLine;
+        distanceLine << std::fixed << std::setprecision(1) << "Distance: " << std::round(flownMeters * 2.0) / 2.0
+                     << " m";
+
+        PixelCanvas frame = canvasWithTrail;
+        drawJumper(frame, flightPath[step], JumperPose::Flight);
+        showFrame(frame, hillCaption + "\n" + distanceLine.str(), flightFrameDuration);
+        setPixel(canvasWithTrail, flightPath[step].column, flightPath[step].row - 2, flightTrailColor);
+    }
+
+    PixelCanvas lastFrame = canvasWithTrail;
+    showFrame(lastFrame, hillCaption + "\n", lastFrameDuration);
+    std::cout << "\033[?25h" << std::flush;
 }
