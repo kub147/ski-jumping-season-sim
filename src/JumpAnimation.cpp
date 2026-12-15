@@ -94,6 +94,73 @@ void drawSky(PixelCanvas& canvas, const HillTheme& theme)
     }
 }
 
+double calculateMountainRidgeRow(int column, const HillTheme& theme)
+{
+    const double position = static_cast<double>(column);
+    return theme.mountainBaseRow + theme.mountainAmplitude * std::sin(position * 0.11) +
+           0.6 * theme.mountainAmplitude * std::sin(position * 0.29 + 1.3);
+}
+
+void drawMountains(PixelCanvas& canvas, const HillTheme& theme)
+{
+    for (int column = 0; column < canvasWidth; ++column)
+    {
+        const double ridgeRow = calculateMountainRidgeRow(column, theme);
+        const int firstRow = static_cast<int>(ridgeRow);
+        // High peaks get a snow cap.
+        const int snowCapRows = ridgeRow < theme.mountainBaseRow ? 2 : 0;
+        for (int row = firstRow; row < canvasHeight; ++row)
+        {
+            setPixel(canvas, column, row, row < firstRow + snowCapRows ? theme.mountainSnow : theme.mountain);
+        }
+    }
+}
+
+int calculateTreeHeight(int column)
+{
+    // Pine trees: a narrow triangle every four pixels.
+    const int treeOffset = column % 4;
+    if (treeOffset == 0 || treeOffset == 3)
+    {
+        return 1;
+    }
+    return 3 + static_cast<int>(pseudoRandom(static_cast<unsigned>(column / 4)) % 3) - (treeOffset == 2 ? 1 : 0);
+}
+
+void drawForest(PixelCanvas& canvas, const HillTheme& theme)
+{
+    for (int column = 0; column < canvasWidth; ++column)
+    {
+        const int forestRow = 33 + static_cast<int>(std::lround(1.5 * std::sin(column * 0.45)));
+        for (int row = forestRow - calculateTreeHeight(column); row < canvasHeight; ++row)
+        {
+            setPixel(canvas, column, row, theme.forest);
+        }
+    }
+}
+
+void drawFenceAndCrowd(PixelCanvas& canvas, const Hill& hill, const HillTheme& theme)
+{
+    for (int column = calculateHillGeometry(hill).landingSlopeEndColumn + 3; column < canvasWidth; ++column)
+    {
+        const int fenceRow = calculateSlopeRow(column, hill) - 4;
+        const std::size_t stripe = static_cast<std::size_t>(column / 3);
+        setPixel(canvas, column, fenceRow, theme.bannerColors[stripe % theme.bannerColors.size()]);
+        setPixel(canvas, column, fenceRow + 1, theme.bannerColors[(stripe + 1) % theme.bannerColors.size()]);
+
+        // Spectators behind the fence: a head and a colorful jacket.
+        if (column % 2 == 0)
+        {
+            const unsigned randomValue = pseudoRandom(static_cast<unsigned>(column) * 7919U);
+            const Color jacketColor{static_cast<unsigned char>(80 + randomValue % 170),
+                                    static_cast<unsigned char>(40 + (randomValue >> 8) % 170),
+                                    static_cast<unsigned char>(40 + (randomValue >> 16) % 200)};
+            setPixel(canvas, column, fenceRow - 1, jacketColor);
+            setPixel(canvas, column, fenceRow - 2, Color{240, 200, 170});
+        }
+    }
+}
+
 void drawDistanceMarker(PixelCanvas& canvas, const Hill& hill, int column, Color markerColor)
 {
     const int surfaceRow = calculateSlopeRow(column, hill);
@@ -218,6 +285,8 @@ PixelCanvas drawHillProfile(const Hill& hill)
     const HillGeometry geometry = calculateHillGeometry(hill);
     PixelCanvas canvas = createCanvas(canvasWidth, canvasHeight, theme.skyTop);
     drawSky(canvas, theme);
+    drawMountains(canvas, theme);
+    drawForest(canvas, theme);
 
     for (int column = 0; column < canvasWidth; ++column)
     {
@@ -242,6 +311,7 @@ PixelCanvas drawHillProfile(const Hill& hill)
         setPixel(canvas, geometry.takeoffColumn, row, takeoffEdgeColor);
     }
 
+    drawFenceAndCrowd(canvas, hill, theme);
     drawDistanceMarker(canvas, hill, calculateLandingColumn(hill.constructionPoint, hill), constructionPointColor);
     drawDistanceMarker(canvas, hill, calculateLandingColumn(hill.hillSize, hill), hillSizeColor);
     return canvas;
