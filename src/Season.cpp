@@ -51,3 +51,21 @@ void applyDopingBans(const std::vector<int>& caughtJumperIndices, std::vector<Co
                   [&](const CompetitionEntry& entry) { return jumpers[entry.jumperIndex].isBannedForDoping; });
     sortAndAssignPlaces(entries);
 }
+
+void updateFourHillsStandings(const std::vector<CompetitionEntry>& entries, const Hill& hill,
+                              std::vector<SkiJumper>& jumpers)
+{
+    if (!hill.isFourHillsTournament)
+    {
+        return;
+    }
+
+    for (const CompetitionEntry& entry : entries)
+    {
+        if (isEntryDisqualified(entry))
+        {
+            continue;
+        }
+        jumpers[entry.jumperIndex].fourHillsTotalPoints += entry.totalPoints;
+    }
+}

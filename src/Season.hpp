@@ -16,3 +16,8 @@ std::vector<int> runDopingControls(const std::vector<CompetitionEntry>& entries,
 // Their entry is removed from this competition, so everybody behind them moves up a place.
 void applyDopingBans(const std::vector<int>& caughtJumperIndices, std::vector<CompetitionEntry>& entries,
                      std::vector<SkiJumper>& jumpers);
+
+// For Four Hills competitions adds the competition points (not FIS points) to fourHillsTotalPoints.
+// A disqualified entry adds nothing.
+void updateFourHillsStandings(const std::vector<CompetitionEntry>& entries, const Hill& hill,
+                              std::vector<SkiJumper>& jumpers);
