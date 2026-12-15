@@ -33,6 +33,8 @@ enum class JumperPose
     Lying
 };
 
+void enableTerminalColors();
+
 void clearScreen();
 PixelCanvas createCanvas(int width, int height, Color color);
 void setPixel(PixelCanvas& canvas, int column, int row, Color color);

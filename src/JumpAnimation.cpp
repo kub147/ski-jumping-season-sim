@@ -9,6 +9,12 @@
 #include <sstream>
 #include <thread>
 
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 namespace
 {
 constexpr int canvasWidth = 80;
@@ -400,6 +406,20 @@ void drawDistanceMarker(PixelCanvas& canvas, const Hill& hill, int column, Color
 }
 } // namespace
 
+void enableTerminalColors()
+{
+#ifdef _WIN32
+    // The classic Windows console needs this to understand color codes and half block characters.
+    SetConsoleOutputCP(CP_UTF8);
+    const HANDLE outputHandle = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD consoleMode = 0;
+    if (outputHandle != INVALID_HANDLE_VALUE && GetConsoleMode(outputHandle, &consoleMode))
+    {
+        SetConsoleMode(outputHandle, consoleMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+#endif
+}
+
 void clearScreen()
 {
     std::cout << "\033[2J\033[H";
@@ -663,6 +683,7 @@ std::string describeJumpResult(const JumpResult& result)
 
 void playJumpAnimation(const JumpResult& result, const Hill& hill)
 {
+    enableTerminalColors();
     clearScreen();
     std::cout << "\033[?25l"; // hide the cursor while the animation runs
 
