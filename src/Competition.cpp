@@ -2,6 +2,19 @@
 
 #include "JumpSimulation.hpp"
 
+#include <algorithm>
+#include <cmath>
+
+namespace
+{
+bool haveEqualPoints(double firstPoints, double secondPoints)
+{
+    // Points are sums of half meters and half notes, so anything closer than this is the same score.
+    constexpr double pointsTolerance = 1e-6;
+    return std::abs(firstPoints - secondPoints) < pointsTolerance;
+}
+} // namespace
+
 std::vector<CompetitionEntry> simulateCompetition(const std::vector<SkiJumper>& jumpers, const Hill& hill,
                                                   std::mt19937& randomEngine)
 {
@@ -30,5 +43,42 @@ std::vector<CompetitionEntry> simulateCompetition(const std::vector<SkiJumper>& 
         entry.secondJump = simulateSingleJump(jumpers[entry.jumperIndex], hill, randomEngine);
         entry.totalPoints = entry.firstJump.totalPoints + entry.secondJump.totalPoints;
     }
+
+    sortAndAssignPlaces(entries);
     return entries;
+}
+
+bool isEntryDisqualified(const CompetitionEntry& entry)
+{
+    return entry.firstJump.isDisqualified || entry.secondJump.isDisqualified;
+}
+
+void sortAndAssignPlaces(std::vector<CompetitionEntry>& entries)
+{
+    // stable_sort keeps the starting order for identical scores, so results stay reproducible.
+    std::stable_sort(entries.begin(), entries.end(), [](const CompetitionEntry& first, const CompetitionEntry& second) {
+        const bool isFirstDisqualified = isEntryDisqualified(first);
+        const bool isSecondDisqualified = isEntryDisqualified(second);
+        if (isFirstDisqualified != isSecondDisqualified)
+        {
+            return !isFirstDisqualified;
+        }
+        return first.totalPoints > second.totalPoints;
+    });
+
+    for (std::size_t position = 0; position < entries.size(); ++position)
+    {
+        CompetitionEntry& entry = entries[position];
+        entry.place = static_cast<int>(position) + 1;
+
+        if (position == 0 || isEntryDisqualified(entry))
+        {
+            continue;
+        }
+        const CompetitionEntry& previousEntry = entries[position - 1];
+        if (haveEqualPoints(entry.totalPoints, previousEntry.totalPoints))
+        {
+            entry.place = previousEntry.place;
+        }
+    }
 }
