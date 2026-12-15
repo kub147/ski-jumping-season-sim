@@ -1,6 +1,7 @@
 #include "CommandLineOptions.hpp"
 #include "Competition.hpp"
 #include "DataLoader.hpp"
+#include "JumpAnimation.hpp"
 #include "MonteCarlo.hpp"
 #include "ResultsPrinter.hpp"
 #include "ResultsWriter.hpp"
@@ -102,6 +103,70 @@ void printStandings(const std::string& title, const std::vector<SkiJumper>& jump
     }
 }
 
+struct SeasonJump
+{
+    const JumpResult* jump = nullptr;
+    const Hill* hill = nullptr;
+    int round = 0;
+};
+
+// The highest scoring jump of one jumper in the season. Falls and suit disqualifications are skipped.
+SeasonJump findBestJump(const CompetitionResults& competitionResults, const std::vector<Hill>& hills,
+                        int jumperIndex)
+{
+    SeasonJump bestJump;
+    for (std::size_t competitionIndex = 0; competitionIndex < competitionResults.size(); ++competitionIndex)
+    {
+        for (const CompetitionEntry& entry : competitionResults[competitionIndex])
+        {
+            if (entry.jumperIndex != jumperIndex)
+            {
+                continue;
+            }
+            for (int round = 1; round <= 2; ++round)
+            {
+                const JumpResult& jump = round == 1 ? entry.firstJump : entry.secondJump;
+                if (jump.hasFallen || jump.isDisqualified)
+                {
+                    continue;
+                }
+                if (bestJump.jump == nullptr || jump.totalPoints > bestJump.jump->totalPoints)
+                {
+                    bestJump = {&jump, &hills[competitionIndex], round};
+                }
+            }
+        }
+    }
+    return bestJump;
+}
+
+void animateSeasonWinnerJump(const CompetitionResults& competitionResults, const std::vector<Hill>& hills,
+                             const std::vector<SkiJumper>& seasonJumpers)
+{
+    const std::vector<int> overallPlaces = calculateOverallPlaces(seasonJumpers);
+    const auto winnerPlace = std::find(overallPlaces.begin(), overallPlaces.end(), 1);
+    if (winnerPlace == overallPlaces.end())
+    {
+        return;
+    }
+    const int winnerIndex = static_cast<int>(winnerPlace - overallPlaces.begin());
+    const SeasonJump bestJump = findBestJump(competitionResults, hills, winnerIndex);
+    if (bestJump.jump == nullptr)
+    {
+        return;
+    }
+
+    // The animation takes a few seconds, so it runs once here and never inside the Monte Carlo loop.
+    playJumpAnimation(*bestJump.jump, *bestJump.hill);
+
+    // The animation does not know the jumper, so the name is printed here.
+    const SkiJumper& winner = seasonJumpers[winnerIndex];
+    std::cout << "\n\nBest jump of the season winner " << getFullName(winner) << " (" << winner.country << "): "
+              << bestJump.hill->city << ", round " << bestJump.round << ", "
+              << formatPoints(bestJump.jump->distanceMeters) << " m, " << formatPoints(bestJump.jump->totalPoints)
+              << " pts\n\n";
+}
+
 void showSampleSeason(const std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, unsigned int seed)
 {
     // Same seed as the Monte Carlo run, so this is exactly its first season.
@@ -109,6 +174,9 @@ void showSampleSeason(const std::vector<SkiJumper>& jumpers, const std::vector<H
     std::vector<SkiJumper> seasonJumpers = jumpers;
     CompetitionResults competitionResults;
     simulateSeason(seasonJumpers, hills, randomEngine, &competitionResults);
+
+    // The animation clears the screen, so it has to come before the standings or they would disappear.
+    animateSeasonWinnerJump(competitionResults, hills, seasonJumpers);
 
     std::cout << "Sample season (seed " << seed << ")\n";
     printCompetitionWinners(competitionResults, hills, seasonJumpers);
@@ -141,6 +209,7 @@ int main(int argumentCount, char* argumentValues[])
 
         if (options.isVerbose)
         {
+            // Goes first: the jump animation clears the screen and would wipe anything printed before it.
             showSampleSeason(jumpers, hills, seed);
         }
 
