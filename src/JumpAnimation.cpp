@@ -76,12 +76,94 @@ struct HillTheme
     std::array<Color, 3> bannerColors{Color{28, 62, 150}, Color{250, 250, 250}, Color{28, 62, 150}};
     double mountainBaseRow = 24.0; // smaller number means higher mountains
     double mountainAmplitude = 5.0;
+    bool isNight = false;
+    bool hasNorthernLights = false;
 };
 
-HillTheme selectHillTheme(const Hill&)
+constexpr Color flagWhite{250, 250, 250};
+constexpr Color flagRed{215, 30, 40};
+constexpr Color flagBlue{24, 64, 170};
+
+HillTheme selectHillTheme(const Hill& hill)
 {
-    return HillTheme{};
+    HillTheme theme;
+    if (hill.country == "POL")
+    {
+        theme.bannerColors = {flagWhite, flagRed, flagRed};
+        if (hill.city == "Zakopane")
+        {
+            theme.mountainBaseRow = 20.0; // the Tatras
+            theme.mountainAmplitude = 6.0;
+        }
+    }
+    else if (hill.country == "GER")
+    {
+        theme.bannerColors = {Color{20, 20, 20}, flagRed, Color{250, 200, 20}};
+        theme.mountainBaseRow = 26.0;
+        theme.mountainAmplitude = 3.0;
+    }
+    else if (hill.country == "AUT" || hill.country == "SUI")
+    {
+        theme.bannerColors = {flagRed, flagWhite, flagRed};
+        theme.skyTop = Color{36, 104, 200};
+        theme.mountainBaseRow = 18.0; // the Alps
+        theme.mountainAmplitude = 7.0;
+    }
+    else if (hill.country == "SLO")
+    {
+        theme.bannerColors = {flagWhite, flagBlue, flagRed};
+        theme.skyTop = Color{40, 120, 220};
+        theme.skyHorizon = Color{190, 225, 250};
+        theme.forest = Color{40, 96, 52};
+        theme.mountainBaseRow = 16.0; // the Julian Alps around Planica
+        theme.mountainAmplitude = 8.0;
+    }
+    else if (hill.country == "NOR")
+    {
+        // Short winter day: the competition ends at dusk.
+        theme.bannerColors = {flagRed, flagWhite, flagBlue};
+        theme.skyTop = Color{36, 44, 104};
+        theme.skyHorizon = Color{246, 150, 108};
+        theme.mountain = Color{92, 90, 130};
+        theme.mountainSnow = Color{230, 200, 210};
+        theme.forest = Color{24, 50, 44};
+        theme.snowSurface = Color{250, 236, 236};
+        theme.deepSnow = Color{170, 160, 200};
+        theme.mountainBaseRow = 27.0;
+        theme.mountainAmplitude = 3.0;
+    }
+    else if (hill.country == "FIN")
+    {
+        // Polar night with northern lights.
+        theme.bannerColors = {flagWhite, flagBlue, flagWhite};
+        theme.skyTop = Color{6, 10, 30};
+        theme.skyHorizon = Color{20, 40, 80};
+        theme.mountain = Color{30, 40, 70};
+        theme.mountainSnow = Color{120, 140, 180};
+        theme.forest = Color{10, 30, 28};
+        theme.snowSurface = Color{200, 214, 240};
+        theme.deepSnow = Color{100, 120, 170};
+        theme.mountainBaseRow = 29.0;
+        theme.mountainAmplitude = 2.0;
+        theme.isNight = true;
+        theme.hasNorthernLights = true;
+    }
+    else if (hill.country == "JPN")
+    {
+        // Night competition under the moon.
+        theme.bannerColors = {flagWhite, flagRed, flagWhite};
+        theme.skyTop = Color{10, 14, 40};
+        theme.skyHorizon = Color{50, 60, 110};
+        theme.mountain = Color{40, 50, 85};
+        theme.mountainSnow = Color{150, 160, 200};
+        theme.forest = Color{14, 34, 36};
+        theme.snowSurface = Color{214, 222, 245};
+        theme.deepSnow = Color{110, 128, 178};
+        theme.isNight = true;
+    }
+    return theme;
 }
+
 void drawSky(PixelCanvas& canvas, const HillTheme& theme)
 {
     for (int row = 0; row < canvasHeight; ++row)
@@ -90,6 +172,51 @@ void drawSky(PixelCanvas& canvas, const HillTheme& theme)
         for (int column = 0; column < canvasWidth; ++column)
         {
             canvas[row][column] = rowColor;
+        }
+    }
+    if (!theme.isNight)
+    {
+        return;
+    }
+
+    for (int star = 0; star < 45; ++star)
+    {
+        const unsigned randomValue = pseudoRandom(static_cast<unsigned>(star) * 2654435761U + 3U);
+        const Color starColor = randomValue % 3 == 0 ? Color{255, 255, 220} : Color{150, 160, 200};
+        setPixel(canvas, static_cast<int>(randomValue % canvasWidth), static_cast<int>((randomValue >> 10) % 22), starColor);
+    }
+
+    if (theme.hasNorthernLights)
+    {
+        // A green curtain waving across the sky, brightest at its lower edge.
+        for (int column = 0; column < canvasWidth; ++column)
+        {
+            const int lowerEdgeRow = 9 + static_cast<int>(std::lround(3.0 * std::sin(column * 0.13) + std::sin(column * 0.41)));
+            for (int height = 0; height < 6; ++height)
+            {
+                const int row = lowerEdgeRow - height;
+                if (row >= 0)
+                {
+                    const Color glowColor = blendColors(canvas[row][column], Color{80, 235, 150}, 0.7 - height * 0.11);
+                    canvas[row][column] = glowColor;
+                }
+            }
+        }
+        return;
+    }
+
+    // The moon.
+    constexpr int moonColumn = 64;
+    constexpr int moonRow = 7;
+    for (int row = moonRow - 3; row <= moonRow + 3; ++row)
+    {
+        for (int column = moonColumn - 3; column <= moonColumn + 3; ++column)
+        {
+            const int distanceSquared = (row - moonRow) * (row - moonRow) + (column - moonColumn) * (column - moonColumn);
+            if (distanceSquared <= 9)
+            {
+                setPixel(canvas, column, row, distanceSquared <= 2 ? Color{250, 248, 225} : Color{235, 230, 200});
+            }
         }
     }
 }
