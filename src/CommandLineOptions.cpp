@@ -54,6 +54,10 @@ CommandLineOptions parseCommandLine(int argumentCount, char* argumentValues[])
         {
             options.isVerbose = true;
         }
+        else if (argument == "--showcase")
+        {
+            options.isShowcase = true;
+        }
         else
         {
             throw std::invalid_argument("Unknown option: " + argument);
@@ -65,5 +69,5 @@ CommandLineOptions parseCommandLine(int argumentCount, char* argumentValues[])
 void printUsage(const std::string& programName)
 {
     std::cout << "Usage: " << programName
-              << " [--jumpers FILE] [--hills FILE] [--seasons N] [--seed N] [--output FILE] [--verbose]\n";
+              << " [--jumpers FILE] [--hills FILE] [--seasons N] [--seed N] [--output FILE] [--verbose] [--showcase]\n";
 }

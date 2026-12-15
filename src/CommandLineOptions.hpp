@@ -11,6 +11,7 @@ struct CommandLineOptions
     int numberOfSeasons = 100000;
     std::optional<unsigned int> randomSeed;
     bool isVerbose = false;
+    bool isShowcase = false;
 };
 
 CommandLineOptions parseCommandLine(int argumentCount, char* argumentValues[]);
