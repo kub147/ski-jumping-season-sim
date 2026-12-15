@@ -4,6 +4,8 @@
 #include "FisPoints.hpp"
 #include "JumpSimulation.hpp"
 
+#include <utility>
+
 namespace
 {
 template <typename PointsGetter>
@@ -108,9 +110,14 @@ void resetSeasonState(std::vector<SkiJumper>& jumpers)
     }
 }
 
-void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, std::mt19937& randomEngine)
+void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, std::mt19937& randomEngine,
+                    std::vector<std::vector<CompetitionEntry>>* competitionResults)
 {
     resetSeasonState(jumpers);
+    if (competitionResults != nullptr)
+    {
+        competitionResults->clear();
+    }
 
     for (const Hill& hill : hills)
     {
@@ -121,6 +128,11 @@ void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hi
 
         awardFisPoints(entries, jumpers);
         updateFourHillsStandings(entries, hill, jumpers);
+
+        if (competitionResults != nullptr)
+        {
+            competitionResults->push_back(std::move(entries));
+        }
     }
 }
 
