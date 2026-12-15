@@ -110,10 +110,22 @@ void resetSeasonState(std::vector<SkiJumper>& jumpers)
     }
 }
 
+void drawSeasonForm(std::vector<SkiJumper>& jumpers, std::mt19937& randomEngine)
+{
+    constexpr double seasonFormStandardDeviationMeters = 6.0;
+
+    std::normal_distribution<double> seasonFormDistribution(0.0, seasonFormStandardDeviationMeters);
+    for (SkiJumper& jumper : jumpers)
+    {
+        jumper.seasonFormMeters = seasonFormDistribution(randomEngine);
+    }
+}
+
 void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, std::mt19937& randomEngine,
                     std::vector<std::vector<CompetitionEntry>>* competitionResults)
 {
     resetSeasonState(jumpers);
+    drawSeasonForm(jumpers, randomEngine);
     if (competitionResults != nullptr)
     {
         competitionResults->clear();

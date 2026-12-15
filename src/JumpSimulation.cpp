@@ -47,14 +47,24 @@ double calculateWeightDistanceBonus(const SkiJumper& jumper)
     return std::clamp(bonusMeters, -maxBonusMeters, maxBonusMeters);
 }
 
-double calculateDistance(const SkiJumper& jumper, const Hill& hill, const Wind& wind, std::mt19937& randomEngine)
+double generateDailyFormMeters(std::mt19937& randomEngine)
 {
-    constexpr double distanceNoiseStandardDeviation = 4.0;
-    constexpr double dopingBonusMeters = 3.0;
+    constexpr double dailyFormStandardDeviationMeters = 5.0;
+
+    std::normal_distribution<double> dailyFormDistribution(0.0, dailyFormStandardDeviationMeters);
+    return dailyFormDistribution(randomEngine);
+}
+
+double calculateDistance(const SkiJumper& jumper, const Hill& hill, const Wind& wind, double dailyFormMeters,
+                         std::mt19937& randomEngine)
+{
+    constexpr double distanceNoiseStandardDeviation = 6.0;
+    constexpr double dopingBonusMeters = 2.0;
 
     std::normal_distribution<double> noiseDistribution(0.0, distanceNoiseStandardDeviation);
 
     double distanceMeters = hill.constructionPoint * jumper.strength;
+    distanceMeters += dailyFormMeters;
     distanceMeters += noiseDistribution(randomEngine);
     distanceMeters += calculateWindDistanceEffect(wind, jumper);
     distanceMeters += calculateWeightDistanceBonus(jumper);
@@ -68,24 +78,37 @@ double calculateDistance(const SkiJumper& jumper, const Hill& hill, const Wind& 
     return std::max(distanceMeters, 0.0);
 }
 
+double calculateMeterValue(const Hill& hill)
+{
+    if (hill.constructionPoint < 100.0)
+    {
+        return 2.0;
+    }
+    if (hill.constructionPoint >= 170.0)
+    {
+        return 1.2;
+    }
+    return 1.8;
+}
+
 double calculateDistancePoints(double distanceMeters, const Hill& hill)
 {
     const bool isSkiFlyingHill = hill.constructionPoint >= 170.0;
     const double pointsForConstructionPoint = isSkiFlyingHill ? 120.0 : 60.0;
 
-    double pointsPerMeter = 1.8;
-    if (hill.constructionPoint < 100.0)
-    {
-        pointsPerMeter = 2.0;
-    }
-    else if (isSkiFlyingHill)
-    {
-        pointsPerMeter = 1.2;
-    }
-
     const double distancePoints =
-        pointsForConstructionPoint + (distanceMeters - hill.constructionPoint) * pointsPerMeter;
+        pointsForConstructionPoint + (distanceMeters - hill.constructionPoint) * calculateMeterValue(hill);
     return std::max(distancePoints, 0.0);
+}
+
+double calculateWindCompensation(const Wind& wind, const Hill& hill)
+{
+    SkiJumper averageWindJumper;
+    averageWindJumper.windSkill = 0.5;
+
+    // A good wind jumper still gains on headwind, because only the average effect is compensated.
+    const double averageWindEffectMeters = calculateWindDistanceEffect(wind, averageWindJumper);
+    return -averageWindEffectMeters * calculateMeterValue(hill);
 }
 
 bool didJumperFall(double distanceMeters, const Hill& hill, std::mt19937& randomEngine)
@@ -155,7 +178,7 @@ bool isDisqualifiedForSuit(const SkiJumper& jumper, std::mt19937& randomEngine)
 
 bool isCaughtOnDopingControl(const SkiJumper& jumper, std::mt19937& randomEngine)
 {
-    constexpr double dopingDetectionProbability = 0.05;
+    constexpr double dopingDetectionProbability = 0.12;
 
     if (!jumper.usesDoping)
     {
@@ -165,15 +188,17 @@ bool isCaughtOnDopingControl(const SkiJumper& jumper, std::mt19937& randomEngine
     return detectionDistribution(randomEngine);
 }
 
-JumpResult simulateSingleJump(const SkiJumper& jumper, const Hill& hill, std::mt19937& randomEngine)
+JumpResult simulateSingleJump(const SkiJumper& jumper, const Hill& hill, double dailyFormMeters,
+                              std::mt19937& randomEngine)
 {
     JumpResult result;
     result.wind = generateRandomWind(randomEngine);
-    result.distanceMeters = calculateDistance(jumper, hill, result.wind, randomEngine);
+    result.distanceMeters = calculateDistance(jumper, hill, result.wind, dailyFormMeters, randomEngine);
     result.hasFallen = didJumperFall(result.distanceMeters, hill, randomEngine);
     result.distancePoints = calculateDistancePoints(result.distanceMeters, hill);
     result.judgeNotes = generateJudgeNotes(jumper, result.hasFallen, randomEngine);
     result.styleNoteTotal = calculateStyleNoteTotal(result.judgeNotes);
+    result.windCompensation = calculateWindCompensation(result.wind, hill);
     result.isDisqualified = isDisqualifiedForSuit(jumper, randomEngine);
 
     if (result.isDisqualified)
@@ -182,7 +207,7 @@ JumpResult simulateSingleJump(const SkiJumper& jumper, const Hill& hill, std::mt
     }
     else
     {
-        result.totalPoints = result.distancePoints + result.styleNoteTotal;
+        result.totalPoints = std::max(result.distancePoints + result.styleNoteTotal + result.windCompensation, 0.0);
     }
     return result;
 }

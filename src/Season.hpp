@@ -27,6 +27,9 @@ void resetSeasonState(std::vector<SkiJumper>& jumpers);
 
 // Runs every competition of the calendar in order: jumps, doping controls, FIS points, Four Hills standings.
 // When competitionResults is given, it receives the final results of every competition in calendar order.
+// Every jumper gets a random season form, so the same jumper can have a great or a weak season.
+void drawSeasonForm(std::vector<SkiJumper>& jumpers, std::mt19937& randomEngine);
+
 void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, std::mt19937& randomEngine,
                     std::vector<std::vector<CompetitionEntry>>* competitionResults = nullptr);
 

@@ -26,6 +26,7 @@ struct SkiJumper
     bool usesDoping = false;
 
     int seasonPoints = 0;
+    double seasonFormMeters = 0.0; // drawn at the start of every season, some seasons go better than others
     double fourHillsTotalPoints = 0.0;
     bool isBannedForDoping = false;
 };
