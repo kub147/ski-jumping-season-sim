@@ -2,7 +2,17 @@
 
 #include "Types.hpp"
 
+#include <random>
 #include <vector>
 
 // Adds World Cup points for the competition places to seasonPoints. Disqualified entries get nothing.
 void awardFisPoints(const std::vector<CompetitionEntry>& entries, std::vector<SkiJumper>& jumpers);
+
+// One doping control per competition for every jumper who started. Returns the jumpers who were caught.
+std::vector<int> runDopingControls(const std::vector<CompetitionEntry>& entries, const std::vector<SkiJumper>& jumpers,
+                                   std::mt19937& randomEngine);
+
+// A caught jumper is banned until the end of the season and loses all season and Four Hills points.
+// Their entry is removed from this competition, so everybody behind them moves up a place.
+void applyDopingBans(const std::vector<int>& caughtJumperIndices, std::vector<CompetitionEntry>& entries,
+                     std::vector<SkiJumper>& jumpers);

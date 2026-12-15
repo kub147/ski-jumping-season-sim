@@ -2,6 +2,7 @@
 
 #include "Competition.hpp"
 #include "FisPoints.hpp"
+#include "JumpSimulation.hpp"
 
 void awardFisPoints(const std::vector<CompetitionEntry>& entries, std::vector<SkiJumper>& jumpers)
 {
@@ -13,4 +14,40 @@ void awardFisPoints(const std::vector<CompetitionEntry>& entries, std::vector<Sk
         }
         jumpers[entry.jumperIndex].seasonPoints += fisPointsForPlace(entry.place);
     }
+}
+
+std::vector<int> runDopingControls(const std::vector<CompetitionEntry>& entries, const std::vector<SkiJumper>& jumpers,
+                                   std::mt19937& randomEngine)
+{
+    std::vector<int> caughtJumperIndices;
+    for (const CompetitionEntry& entry : entries)
+    {
+        // Always false for clean jumpers, so everybody can be controlled.
+        if (isCaughtOnDopingControl(jumpers[entry.jumperIndex], randomEngine))
+        {
+            caughtJumperIndices.push_back(entry.jumperIndex);
+        }
+    }
+    return caughtJumperIndices;
+}
+
+void applyDopingBans(const std::vector<int>& caughtJumperIndices, std::vector<CompetitionEntry>& entries,
+                     std::vector<SkiJumper>& jumpers)
+{
+    if (caughtJumperIndices.empty())
+    {
+        return;
+    }
+
+    for (int jumperIndex : caughtJumperIndices)
+    {
+        SkiJumper& jumper = jumpers[jumperIndex];
+        jumper.isBannedForDoping = true;
+        jumper.seasonPoints = 0;
+        jumper.fourHillsTotalPoints = 0.0;
+    }
+
+    std::erase_if(entries,
+                  [&](const CompetitionEntry& entry) { return jumpers[entry.jumperIndex].isBannedForDoping; });
+    sortAndAssignPlaces(entries);
 }
