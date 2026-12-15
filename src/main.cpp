@@ -15,6 +15,7 @@
 #include <numeric>
 #include <random>
 #include <sstream>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -108,6 +109,7 @@ struct SeasonJump
     const JumpResult* jump = nullptr;
     const Hill* hill = nullptr;
     int round = 0;
+    int jumperIndex = 0;
 };
 
 // The highest scoring jump of one jumper in the season. Falls and suit disqualifications are skipped.
@@ -132,7 +134,7 @@ SeasonJump findBestJump(const CompetitionResults& competitionResults, const std:
                 }
                 if (bestJump.jump == nullptr || jump.totalPoints > bestJump.jump->totalPoints)
                 {
-                    bestJump = {&jump, &hills[competitionIndex], round};
+                    bestJump = {&jump, &hills[competitionIndex], round, jumperIndex};
                 }
             }
         }
@@ -165,6 +167,72 @@ void animateSeasonWinnerJump(const CompetitionResults& competitionResults, const
               << bestJump.hill->city << ", round " << bestJump.round << ", "
               << formatPoints(bestJump.jump->distanceMeters) << " m, " << formatPoints(bestJump.jump->totalPoints)
               << " pts\n\n";
+}
+
+// Best and worst jump of one competition. Suit disqualifications are skipped, falls count as bad jumps.
+std::pair<SeasonJump, SeasonJump> findBestAndWorstJump(const std::vector<CompetitionEntry>& entries,
+                                                       const Hill& hill)
+{
+    SeasonJump bestJump;
+    SeasonJump worstJump;
+    for (const CompetitionEntry& entry : entries)
+    {
+        for (int round = 1; round <= 2; ++round)
+        {
+            const JumpResult& jump = round == 1 ? entry.firstJump : entry.secondJump;
+            if (jump.isDisqualified)
+            {
+                continue;
+            }
+            if (bestJump.jump == nullptr || jump.totalPoints > bestJump.jump->totalPoints)
+            {
+                bestJump = {&jump, &hill, round, entry.jumperIndex};
+            }
+            if (worstJump.jump == nullptr || jump.totalPoints < worstJump.jump->totalPoints)
+            {
+                worstJump = {&jump, &hill, round, entry.jumperIndex};
+            }
+        }
+    }
+    return {bestJump, worstJump};
+}
+
+void playShowcaseJump(const SeasonJump& seasonJump, const std::vector<SkiJumper>& jumpers, const std::string& label,
+                      int competitionNumber, int numberOfCompetitions)
+{
+    constexpr auto pauseAfterJump = std::chrono::milliseconds(2000);
+
+    if (seasonJump.jump == nullptr)
+    {
+        return;
+    }
+    playJumpAnimation(*seasonJump.jump, *seasonJump.hill);
+
+    const SkiJumper& jumper = jumpers[seasonJump.jumperIndex];
+    std::cout << "\n\n[" << competitionNumber << "/" << numberOfCompetitions << "] " << label << " in "
+              << seasonJump.hill->city << ": " << getFullName(jumper) << " (" << jumper.country << "), round "
+              << seasonJump.round << "\n"
+              << std::flush;
+    std::this_thread::sleep_for(pauseAfterJump);
+}
+
+// Goes once through the whole calendar of one season and animates the best and the worst jump on every hill.
+void playSeasonShowcase(const std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, unsigned int seed)
+{
+    std::mt19937 randomEngine(seed);
+    std::vector<SkiJumper> seasonJumpers = jumpers;
+    CompetitionResults competitionResults;
+    simulateSeason(seasonJumpers, hills, randomEngine, &competitionResults);
+
+    const int numberOfCompetitions = static_cast<int>(competitionResults.size());
+    for (int competitionIndex = 0; competitionIndex < numberOfCompetitions; ++competitionIndex)
+    {
+        const auto [bestJump, worstJump] =
+            findBestAndWorstJump(competitionResults[competitionIndex], hills[competitionIndex]);
+        playShowcaseJump(bestJump, seasonJumpers, "Best jump", competitionIndex + 1, numberOfCompetitions);
+        playShowcaseJump(worstJump, seasonJumpers, "Worst jump", competitionIndex + 1, numberOfCompetitions);
+    }
+    std::cout << "\nShowcase finished (seed " << seed << ")\n";
 }
 
 void showSampleSeason(const std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, unsigned int seed)
@@ -206,6 +274,12 @@ int main(int argumentCount, char* argumentValues[])
 
         // Without --seed every run is different; the printed seed lets you repeat it.
         const unsigned int seed = options.randomSeed ? *options.randomSeed : std::random_device{}();
+
+        if (options.isShowcase)
+        {
+            playSeasonShowcase(jumpers, hills, seed);
+            return 0;
+        }
 
         if (options.isVerbose)
         {
