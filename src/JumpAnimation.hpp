@@ -28,6 +28,9 @@ enum class JumperPose
 {
     Inrun,
     Flight,
+    Landed,
+    Tumbling,
+    Lying
 };
 
 void clearScreen();
@@ -44,7 +47,9 @@ PixelCanvas drawHillProfile(const Hill& hill);
 std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hill& hill);
 
 void drawWindStreaks(PixelCanvas& canvas, const Wind& wind, const Hill& hill, int frameNumber);
-void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose);
+void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose, int frameNumber = 0);
+void drawSnowSpray(PixelCanvas& canvas, const CanvasPosition& position, int frameNumber);
 
 std::string describeWind(const Wind& wind);
+std::string describeJumpResult(const JumpResult& result);
 void playJumpAnimation(const JumpResult& result, const Hill& hill);

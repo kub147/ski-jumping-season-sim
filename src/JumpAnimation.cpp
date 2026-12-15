@@ -26,10 +26,17 @@ constexpr Color constructionPointColor{220, 36, 36};
 constexpr Color hillSizeColor{30, 110, 220};
 constexpr Color flightTrailColor{255, 110, 20};
 constexpr Color windStreakColor{236, 244, 252};
+constexpr Color snowSprayColor{255, 255, 255};
+
 constexpr auto introFrameDuration = std::chrono::milliseconds(700);
 constexpr auto inrunFrameDuration = std::chrono::milliseconds(45);
 constexpr auto flightFrameDuration = std::chrono::milliseconds(50);
+constexpr auto landingFrameDuration = std::chrono::milliseconds(60);
+constexpr auto tumblingFrameDuration = std::chrono::milliseconds(110);
 constexpr auto lastFrameDuration = std::chrono::milliseconds(1500);
+constexpr int outrunSlidePixels = 12;
+constexpr int tumblingFrames = 8;
+
 // Sprites are drawn with the skis (last row) standing on the given position.
 // '.' is transparent, the other letters are looked up in colorForSpriteLetter.
 using Sprite = std::vector<std::string>;
@@ -48,6 +55,33 @@ const Sprite flightSprite{
     "..DDBB....",
     "SSSSSSSSSS",
 };
+const Sprite landedSprite{
+    "..HH.",
+    "..HH.",
+    ".BBB.",
+    ".BBB.",
+    ".D.D.",
+    "SSSSSS",
+};
+const std::array<Sprite, 2> tumblingSprites{
+    Sprite{
+        "S..HH",
+        ".SBBH",
+        "..BBS",
+        ".DD.S",
+    },
+    Sprite{
+        "HH..S",
+        "HBBS.",
+        "SBB..",
+        "S.DD.",
+    },
+};
+const Sprite lyingSprite{
+    "HHBBBDD.",
+    "SSSSSSSS",
+};
+
 Color colorForSpriteLetter(char letter)
 {
     switch (letter)
@@ -561,7 +595,7 @@ void drawWindStreaks(PixelCanvas& canvas, const Wind& wind, const Hill& hill, in
     }
 }
 
-void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose)
+void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose, int frameNumber)
 {
     switch (pose)
     {
@@ -571,6 +605,26 @@ void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPo
     case JumperPose::Flight:
         drawSprite(canvas, flightSprite, skiPosition, 6);
         break;
+    case JumperPose::Landed:
+        drawSprite(canvas, landedSprite, skiPosition, 3);
+        break;
+    case JumperPose::Tumbling:
+        drawSprite(canvas, tumblingSprites[frameNumber % tumblingSprites.size()], skiPosition, 2);
+        break;
+    case JumperPose::Lying:
+        drawSprite(canvas, lyingSprite, skiPosition, 4);
+        break;
+    }
+}
+
+void drawSnowSpray(PixelCanvas& canvas, const CanvasPosition& position, int frameNumber)
+{
+    for (int particle = 0; particle < 10; ++particle)
+    {
+        const unsigned randomValue = pseudoRandom(static_cast<unsigned>(particle * 31 + frameNumber * 977));
+        const int columnOffset = -2 - static_cast<int>(randomValue % 7) - frameNumber;
+        const int rowOffset = -1 - static_cast<int>((randomValue >> 8) % (4 + frameNumber));
+        setPixel(canvas, position.column + columnOffset, position.row + rowOffset, snowSprayColor);
     }
 }
 
@@ -582,6 +636,28 @@ std::string describeWind(const Wind& wind)
     std::ostringstream description;
     description << std::string(arrowCount, isHeadwind ? '<' : '>') << " " << std::fixed << std::setprecision(1)
                 << wind.speedMetersPerSecond << " m/s " << (isHeadwind ? "headwind" : "tailwind");
+    return description.str();
+}
+
+std::string describeJumpResult(const JumpResult& result)
+{
+    std::ostringstream description;
+    description << std::fixed << std::setprecision(1);
+    description << "Distance: " << result.distanceMeters << " m | Notes:";
+    for (double judgeNote : result.judgeNotes)
+    {
+        description << " " << judgeNote;
+    }
+    description << " | Points: " << result.totalPoints;
+
+    if (result.hasFallen)
+    {
+        description << " | FALL";
+    }
+    if (result.isDisqualified)
+    {
+        description << " | DISQUALIFIED (suit)";
+    }
     return description.str();
 }
 
@@ -630,7 +706,35 @@ void playJumpAnimation(const JumpResult& result, const Hill& hill)
         setPixel(canvasWithTrail, flightPath[step].column, flightPath[step].row - 2, flightTrailColor);
     }
 
+    // Landing: a telemark and a slow ride out, or a fall with the jumper tumbling down the slope.
+    const std::string resultCaption = hillCaption + "\n" + describeJumpResult(result);
+    CanvasPosition jumperPosition{flightPath.empty() ? geometry.landingSlopeStartColumn() : flightPath.back().column, 0};
+    const int slideSteps = result.hasFallen ? tumblingFrames : outrunSlidePixels;
+    for (int slideStep = 0; slideStep < slideSteps; ++slideStep)
+    {
+        jumperPosition.column = std::min(jumperPosition.column + 1, canvasWidth - 6);
+        jumperPosition.row = calculateSlopeRow(jumperPosition.column, hill) - 1;
+
+        PixelCanvas frame = canvasWithTrail;
+        if (result.hasFallen)
+        {
+            drawJumper(frame, jumperPosition, JumperPose::Tumbling, slideStep);
+            drawSnowSpray(frame, jumperPosition, slideStep % 4);
+            showFrame(frame, resultCaption, tumblingFrameDuration);
+        }
+        else
+        {
+            drawJumper(frame, jumperPosition, JumperPose::Landed);
+            if (slideStep < 4)
+            {
+                drawSnowSpray(frame, jumperPosition, slideStep);
+            }
+            showFrame(frame, resultCaption, landingFrameDuration + slideStep * std::chrono::milliseconds(12));
+        }
+    }
+
     PixelCanvas lastFrame = canvasWithTrail;
-    showFrame(lastFrame, hillCaption + "\n", lastFrameDuration);
+    drawJumper(lastFrame, jumperPosition, result.hasFallen ? JumperPose::Lying : JumperPose::Landed);
+    showFrame(lastFrame, resultCaption, lastFrameDuration);
     std::cout << "\033[?25h" << std::flush;
 }
