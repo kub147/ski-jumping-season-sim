@@ -58,8 +58,17 @@ struct HillGeometry
     int landingSlopeTopRow() const { return takeoffRow + 3; }
 };
 
-HillGeometry calculateHillGeometry(const Hill&)
+// Ski flying hills (K 170 and more) are drawn higher and longer, small hills lower and shorter.
+HillGeometry calculateHillGeometry(const Hill& hill)
 {
+    if (hill.constructionPoint >= 170.0)
+    {
+        return HillGeometry{2, 20, 15, 70, 45};
+    }
+    if (hill.constructionPoint < 100.0)
+    {
+        return HillGeometry{9, 22, 22, 58, 40};
+    }
     return HillGeometry{};
 }
 
