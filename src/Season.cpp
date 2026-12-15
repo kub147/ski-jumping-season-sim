@@ -69,3 +69,29 @@ void updateFourHillsStandings(const std::vector<CompetitionEntry>& entries, cons
         jumpers[entry.jumperIndex].fourHillsTotalPoints += entry.totalPoints;
     }
 }
+
+void resetSeasonState(std::vector<SkiJumper>& jumpers)
+{
+    for (SkiJumper& jumper : jumpers)
+    {
+        jumper.seasonPoints = 0;
+        jumper.fourHillsTotalPoints = 0.0;
+        jumper.isBannedForDoping = false;
+    }
+}
+
+void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, std::mt19937& randomEngine)
+{
+    resetSeasonState(jumpers);
+
+    for (const Hill& hill : hills)
+    {
+        std::vector<CompetitionEntry> entries = simulateCompetition(jumpers, hill, randomEngine);
+
+        const std::vector<int> caughtJumperIndices = runDopingControls(entries, jumpers, randomEngine);
+        applyDopingBans(caughtJumperIndices, entries, jumpers);
+
+        awardFisPoints(entries, jumpers);
+        updateFourHillsStandings(entries, hill, jumpers);
+    }
+}

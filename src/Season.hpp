@@ -21,3 +21,9 @@ void applyDopingBans(const std::vector<int>& caughtJumperIndices, std::vector<Co
 // A disqualified entry adds nothing.
 void updateFourHillsStandings(const std::vector<CompetitionEntry>& entries, const Hill& hill,
                               std::vector<SkiJumper>& jumpers);
+
+// Clears points and doping bans before a new season.
+void resetSeasonState(std::vector<SkiJumper>& jumpers);
+
+// Runs every competition of the calendar in order: jumps, doping controls, FIS points, Four Hills standings.
+void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, std::mt19937& randomEngine);
