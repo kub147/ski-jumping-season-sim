@@ -2,6 +2,8 @@
 
 #include "Season.hpp"
 
+#include <random>
+
 void updateStatistics(const std::vector<SkiJumper>& jumpers, SeasonStatistics& statistics)
 {
     constexpr int crystalGlobePlace = 1;
@@ -44,4 +46,22 @@ void updateStatistics(const std::vector<SkiJumper>& jumpers, SeasonStatistics& s
     }
 
     ++statistics.numberOfSimulatedSeasons;
+}
+
+SeasonStatistics runMonteCarlo(const std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills,
+                               int numberOfSeasons, unsigned int seed)
+{
+    std::mt19937 randomEngine(seed);
+    // Seasons change points and bans, so the caller's jumpers stay untouched.
+    std::vector<SkiJumper> seasonJumpers = jumpers;
+
+    SeasonStatistics statistics;
+    statistics.statisticsPerJumper.resize(jumpers.size());
+
+    for (int seasonNumber = 0; seasonNumber < numberOfSeasons; ++seasonNumber)
+    {
+        simulateSeason(seasonJumpers, hills, randomEngine);
+        updateStatistics(seasonJumpers, statistics);
+    }
+    return statistics;
 }
