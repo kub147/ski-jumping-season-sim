@@ -25,6 +25,7 @@ constexpr Color takeoffEdgeColor{70, 74, 90};
 constexpr Color constructionPointColor{220, 36, 36};
 constexpr Color hillSizeColor{30, 110, 220};
 constexpr Color flightTrailColor{255, 110, 20};
+constexpr Color windStreakColor{236, 244, 252};
 constexpr auto introFrameDuration = std::chrono::milliseconds(700);
 constexpr auto inrunFrameDuration = std::chrono::milliseconds(45);
 constexpr auto flightFrameDuration = std::chrono::milliseconds(50);
@@ -533,6 +534,33 @@ std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hil
     return flightPath;
 }
 
+void drawWindStreaks(PixelCanvas& canvas, const Wind& wind, const Hill& hill, int frameNumber)
+{
+    const bool isHeadwind = wind.direction == WindDirection::Headwind;
+    const int streakCount = 2 + static_cast<int>(std::lround(wind.speedMetersPerSecond * 2.0));
+    const int pixelsPerFrame = 1 + static_cast<int>(std::lround(wind.speedMetersPerSecond));
+
+    for (int streak = 0; streak < streakCount; ++streak)
+    {
+        const unsigned randomValue = pseudoRandom(static_cast<unsigned>(streak) * 104729U + 17U);
+        const int row = 2 + static_cast<int>(randomValue % 20);
+        const int startColumn = static_cast<int>((randomValue >> 8) % canvasWidth);
+        const int movedColumns = frameNumber * pixelsPerFrame;
+        // Headwind blows against the jumper, so from right to left.
+        int column = isHeadwind ? startColumn - movedColumns : startColumn + movedColumns;
+        column = ((column % canvasWidth) + canvasWidth) % canvasWidth;
+
+        for (int length = 0; length < 4; ++length)
+        {
+            const int streakColumn = column + length;
+            if (row < calculateSlopeRow(std::min(streakColumn, canvasWidth - 1), hill) - 1)
+            {
+                setPixel(canvas, streakColumn, row, windStreakColor);
+            }
+        }
+    }
+}
+
 void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose)
 {
     switch (pose)
@@ -546,6 +574,17 @@ void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPo
     }
 }
 
+std::string describeWind(const Wind& wind)
+{
+    const bool isHeadwind = wind.direction == WindDirection::Headwind;
+    const int arrowCount = std::max(1, static_cast<int>(std::lround(wind.speedMetersPerSecond)));
+
+    std::ostringstream description;
+    description << std::string(arrowCount, isHeadwind ? '<' : '>') << " " << std::fixed << std::setprecision(1)
+                << wind.speedMetersPerSecond << " m/s " << (isHeadwind ? "headwind" : "tailwind");
+    return description.str();
+}
+
 void playJumpAnimation(const JumpResult& result, const Hill& hill)
 {
     clearScreen();
@@ -554,11 +593,13 @@ void playJumpAnimation(const JumpResult& result, const Hill& hill)
     const PixelCanvas hillCanvas = drawHillProfile(hill);
     std::ostringstream hillDescription;
     hillDescription << hill.city << " (" << hill.country << ")  K" << hill.constructionPoint << "  HS"
-                    << hill.hillSize;
+                    << hill.hillSize << "   Wind: " << describeWind(result.wind);
     const std::string hillCaption = hillDescription.str();
+    int frameNumber = 0;
 
     auto showFrame = [&](PixelCanvas frame, const std::string& caption, std::chrono::milliseconds duration)
     {
+        drawWindStreaks(frame, result.wind, hill, frameNumber++);
         printFrame(frame, caption);
         std::this_thread::sleep_for(duration);
     };

@@ -42,5 +42,9 @@ int calculateLandingColumn(double distanceMeters, const Hill& hill);
 PixelCanvas drawHillProfile(const Hill& hill);
 
 std::vector<CanvasPosition> calculateFlightPath(double distanceMeters, const Hill& hill);
+
+void drawWindStreaks(PixelCanvas& canvas, const Wind& wind, const Hill& hill, int frameNumber);
 void drawJumper(PixelCanvas& canvas, const CanvasPosition& skiPosition, JumperPose pose);
+
+std::string describeWind(const Wind& wind);
 void playJumpAnimation(const JumpResult& result, const Hill& hill);
