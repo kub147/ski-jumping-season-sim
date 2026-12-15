@@ -27,3 +27,9 @@ void resetSeasonState(std::vector<SkiJumper>& jumpers);
 
 // Runs every competition of the calendar in order: jumps, doping controls, FIS points, Four Hills standings.
 void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hills, std::mt19937& randomEngine);
+
+// Place of every jumper (same index as in jumpers) in the overall World Cup standings by seasonPoints
+// and in the Four Hills standings by fourHillsTotalPoints. Equal points share a place.
+// Jumpers banned for doping are not classified and get place 0.
+std::vector<int> calculateOverallPlaces(const std::vector<SkiJumper>& jumpers);
+std::vector<int> calculateFourHillsPlaces(const std::vector<SkiJumper>& jumpers);

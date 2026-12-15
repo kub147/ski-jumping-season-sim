@@ -4,6 +4,34 @@
 #include "FisPoints.hpp"
 #include "JumpSimulation.hpp"
 
+namespace
+{
+template <typename PointsGetter>
+std::vector<int> calculateStandingsPlaces(const std::vector<SkiJumper>& jumpers, PointsGetter getPoints)
+{
+    std::vector<int> places(jumpers.size(), 0);
+    for (std::size_t jumperIndex = 0; jumperIndex < jumpers.size(); ++jumperIndex)
+    {
+        const SkiJumper& jumper = jumpers[jumperIndex];
+        if (jumper.isBannedForDoping)
+        {
+            continue;
+        }
+
+        int jumpersAhead = 0;
+        for (const SkiJumper& otherJumper : jumpers)
+        {
+            if (!otherJumper.isBannedForDoping && getPoints(otherJumper) > getPoints(jumper))
+            {
+                ++jumpersAhead;
+            }
+        }
+        places[jumperIndex] = jumpersAhead + 1;
+    }
+    return places;
+}
+} // namespace
+
 void awardFisPoints(const std::vector<CompetitionEntry>& entries, std::vector<SkiJumper>& jumpers)
 {
     for (const CompetitionEntry& entry : entries)
@@ -94,4 +122,14 @@ void simulateSeason(std::vector<SkiJumper>& jumpers, const std::vector<Hill>& hi
         awardFisPoints(entries, jumpers);
         updateFourHillsStandings(entries, hill, jumpers);
     }
+}
+
+std::vector<int> calculateOverallPlaces(const std::vector<SkiJumper>& jumpers)
+{
+    return calculateStandingsPlaces(jumpers, [](const SkiJumper& jumper) { return jumper.seasonPoints; });
+}
+
+std::vector<int> calculateFourHillsPlaces(const std::vector<SkiJumper>& jumpers)
+{
+    return calculateStandingsPlaces(jumpers, [](const SkiJumper& jumper) { return jumper.fourHillsTotalPoints; });
 }
